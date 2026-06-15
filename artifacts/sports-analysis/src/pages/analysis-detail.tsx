@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useRoute } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { 
   useGetAnalysis, getGetAnalysisQueryKey,
   useGetAnalysisStatus, getGetAnalysisStatusQueryKey,
@@ -22,6 +23,8 @@ export default function AnalysisDetail() {
   const [, params] = useRoute("/analyses/:id");
   const id = parseInt(params?.id || "0", 10);
 
+  const queryClient = useQueryClient();
+
   const { data: analysis, isLoading: isLoadingAnalysis } = useGetAnalysis(id, {
     query: { enabled: !!id, queryKey: getGetAnalysisQueryKey(id) }
   });
@@ -34,9 +37,18 @@ export default function AnalysisDetail() {
     query: { 
       enabled: !!id && !!isProcessing, 
       queryKey: getGetAnalysisStatusQueryKey(id),
-      refetchInterval: isProcessing ? 2000 : false
+      refetchInterval: isProcessing ? 2000 : false,
+      select: (data) => data,
     }
   });
+
+  // When polling detects the pipeline has finished, refetch the main analysis record
+  // so the Pipeline tab and status badge reflect the completed state immediately.
+  useEffect(() => {
+    if (statusData && (statusData.status === "completed" || statusData.status === "failed" || statusData.progress >= 100)) {
+      queryClient.invalidateQueries({ queryKey: getGetAnalysisQueryKey(id) });
+    }
+  }, [statusData?.status, statusData?.progress]);
 
   const { data: report, isLoading: isLoadingReport } = useGetAnalysisReport(id, {
     query: { enabled: !!id && isCompleted, queryKey: getGetAnalysisReportQueryKey(id) }
