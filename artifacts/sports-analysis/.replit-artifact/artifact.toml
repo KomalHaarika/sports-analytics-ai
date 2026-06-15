@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "Sports Analysis Platform"
+version = "1.0.0"
+id = "artifacts/sports-analysis"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23962
+
+[services.development]
+run = "pnpm --filter @workspace/sports-analysis run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/sports-analysis", "run", "build" ]
+publicDir = "artifacts/sports-analysis/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23962"
+BASE_PATH = "/"

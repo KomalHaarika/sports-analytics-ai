@@ -3,13 +3,19 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Sports Analysis Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: analyses
+    description: Sports video analysis operations
+  - name: dashboard
+    description: Dashboard and summary operations
+  - name: sports
+    description: Supported sports information
 paths:
   /healthz:
     get:
@@ -24,6 +30,174 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /sports:
+    get:
+      operationId: listSports
+      tags: [sports]
+      summary: List supported sports
+      description: Returns all supported sports with their metadata
+      responses:
+        "200":
+          description: List of supported sports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SportInfo"
+
+  /dashboard:
+    get:
+      operationId: getDashboard
+      tags: [dashboard]
+      summary: Get dashboard summary stats
+      description: Returns total analyses count, breakdown by sport, and recent activity
+      responses:
+        "200":
+          description: Dashboard statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /analyses:
+    get:
+      operationId: listAnalyses
+      tags: [analyses]
+      summary: List all analyses
+      responses:
+        "200":
+          description: List of analyses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Analysis"
+    post:
+      operationId: createAnalysis
+      tags: [analyses]
+      summary: Upload video and start analysis
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/AnalysisInput"
+      responses:
+        "201":
+          description: Analysis created and queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Analysis"
+        "400":
+          description: Invalid input
+
+  /analyses/{id}:
+    get:
+      operationId: getAnalysis
+      tags: [analyses]
+      summary: Get analysis by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Analysis details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Analysis"
+        "404":
+          description: Analysis not found
+    delete:
+      operationId: deleteAnalysis
+      tags: [analyses]
+      summary: Delete analysis
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Analysis deleted
+        "404":
+          description: Analysis not found
+
+  /analyses/{id}/status:
+    get:
+      operationId: getAnalysisStatus
+      tags: [analyses]
+      summary: Poll pipeline status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Pipeline status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PipelineStatus"
+        "404":
+          description: Analysis not found
+
+  /analyses/{id}/report:
+    get:
+      operationId: getAnalysisReport
+      tags: [analyses]
+      summary: Get full analysis report
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Full analysis report with KPIs, tactics, and insights
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisReport"
+        "404":
+          description: Analysis not found
+        "409":
+          description: Analysis not yet completed
+
+  /analyses/{id}/frames:
+    get:
+      operationId: getAnalysisFrames
+      tags: [analyses]
+      summary: Get key frames with skeleton/pose data
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Key frames with pose estimation data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KeyFrame"
+        "404":
+          description: Analysis not found
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +208,241 @@ components:
       required:
         - status
 
+    SportInfo:
+      type: object
+      required: [id, name, description, metrics, icon]
+      properties:
+        id:
+          type: string
+          enum: [badminton, tennis, volleyball, basketball]
+        name:
+          type: string
+        description:
+          type: string
+        metrics:
+          type: array
+          items:
+            type: string
+        icon:
+          type: string
+
+    Analysis:
+      type: object
+      required: [id, sport, title, status, progress, createdAt]
+      properties:
+        id:
+          type: integer
+        sport:
+          type: string
+          enum: [badminton, tennis, volleyball, basketball]
+        title:
+          type: string
+        videoFilename:
+          type: ["string", "null"]
+        videoUrl:
+          type: ["string", "null"]
+        skeletonVideoUrl:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [queued, processing, extracting_frames, detecting_features, analyzing_patterns, completed, failed]
+        progress:
+          type: integer
+        errorMessage:
+          type: ["string", "null"]
+        overallScore:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+
+    AnalysisInput:
+      type: object
+      required: [sport, title]
+      properties:
+        sport:
+          type: string
+          enum: [badminton, tennis, volleyball, basketball]
+        title:
+          type: string
+
+    PipelineStatus:
+      type: object
+      required: [id, status, progress, stage]
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [queued, processing, extracting_frames, detecting_features, analyzing_patterns, completed, failed]
+        progress:
+          type: integer
+        stage:
+          type: string
+        errorMessage:
+          type: ["string", "null"]
+
+    PerformanceMetric:
+      type: object
+      required: [name, value, unit, score, benchmark]
+      properties:
+        name:
+          type: string
+        value:
+          type: number
+        unit:
+          type: string
+        score:
+          type: number
+        benchmark:
+          type: number
+        description:
+          type: string
+
+    AngleData:
+      type: object
+      required: [name, value, optimal, deviation]
+      properties:
+        name:
+          type: string
+        value:
+          type: number
+        optimal:
+          type: number
+        deviation:
+          type: number
+        description:
+          type: string
+
+    RallyBreakdown:
+      type: object
+      required: [rallyNumber, duration, shots, winner, notes]
+      properties:
+        rallyNumber:
+          type: integer
+        duration:
+          type: number
+        shots:
+          type: integer
+        winner:
+          type: string
+        notes:
+          type: string
+
+    TacticalInsight:
+      type: object
+      required: [category, insight, severity, recommendation]
+      properties:
+        category:
+          type: string
+        insight:
+          type: string
+        severity:
+          type: string
+          enum: [positive, neutral, warning]
+        recommendation:
+          type: string
+
+    AnalysisReport:
+      type: object
+      required: [analysisId, sport, title, overallScore, performanceMetrics, angleData, rallyBreakdowns, tacticalInsights, summary]
+      properties:
+        analysisId:
+          type: integer
+        sport:
+          type: string
+        title:
+          type: string
+        overallScore:
+          type: number
+        performanceMetrics:
+          type: array
+          items:
+            $ref: "#/components/schemas/PerformanceMetric"
+        angleData:
+          type: array
+          items:
+            $ref: "#/components/schemas/AngleData"
+        rallyBreakdowns:
+          type: array
+          items:
+            $ref: "#/components/schemas/RallyBreakdown"
+        tacticalInsights:
+          type: array
+          items:
+            $ref: "#/components/schemas/TacticalInsight"
+        summary:
+          type: string
+        csvUrl:
+          type: ["string", "null"]
+
+    Keypoint:
+      type: object
+      required: [name, x, y, confidence]
+      properties:
+        name:
+          type: string
+        x:
+          type: number
+        y:
+          type: number
+        confidence:
+          type: number
+
+    KeyFrame:
+      type: object
+      required: [frameNumber, timestamp, imageUrl, keypoints, detectedObjects, actionLabel]
+      properties:
+        frameNumber:
+          type: integer
+        timestamp:
+          type: number
+        imageUrl:
+          type: string
+        keypoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/Keypoint"
+        detectedObjects:
+          type: array
+          items:
+            type: string
+        actionLabel:
+          type: string
+        confidence:
+          type: number
+
+    SportSummary:
+      type: object
+      required: [sport, count, avgScore]
+      properties:
+        sport:
+          type: string
+        count:
+          type: integer
+        avgScore:
+          type: ["number", "null"]
+
+    DashboardStats:
+      type: object
+      required: [totalAnalyses, completedAnalyses, processingAnalyses, avgOverallScore, bySport, recentAnalyses]
+      properties:
+        totalAnalyses:
+          type: integer
+        completedAnalyses:
+          type: integer
+        processingAnalyses:
+          type: integer
+        avgOverallScore:
+          type: ["number", "null"]
+        bySport:
+          type: array
+          items:
+            $ref: "#/components/schemas/SportSummary"
+        recentAnalyses:
+          type: array
+          items:
+            $ref: "#/components/schemas/Analysis"
