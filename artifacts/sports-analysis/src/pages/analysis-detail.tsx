@@ -18,6 +18,7 @@ import { AlertTriangle, Info, CheckCircle, Video, Activity, ListChecks, FileJson
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { SkeletonOverlay } from "@/components/skeleton-overlay";
 
 export default function AnalysisDetail() {
   const [, params] = useRoute("/analyses/:id");
@@ -146,11 +147,11 @@ export default function AnalysisDetail() {
             </Card>
 
             <Card className="overflow-hidden bg-black border-border shadow-md">
-              <div className="aspect-video bg-zinc-900 relative group flex items-center justify-center">
-                {analysis.skeletonVideoUrl ? (
-                  <video src={analysis.skeletonVideoUrl} controls className="w-full h-full object-contain" autoPlay loop muted />
+              <div className="aspect-video bg-zinc-900 relative">
+                {analysis.videoUrl && frames && frames.length > 0 ? (
+                  <SkeletonOverlay videoUrl={analysis.videoUrl} frames={frames} />
                 ) : (
-                  <div className="text-zinc-500 flex flex-col items-center">
+                  <div className="flex items-center justify-center w-full h-full text-zinc-500 flex-col">
                     <Activity className="w-12 h-12 mb-2 opacity-50" />
                     <p>Pose Estimation Overlay</p>
                   </div>
