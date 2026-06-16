@@ -1,0 +1,99 @@
+{
+  "_sources": [
+    "Abian-Vicen et al. (2013) — Badminton biomechanics, Journal of Sports Sciences",
+    "Reid et al. (2016) — Tennis serve kinematics, Sports Biomechanics",
+    "Tilp & Rindler (2013) — Volleyball jump mechanics, International Journal of Sports Science",
+    "Erčulj & Štrumbelj (2015) — Basketball shooting, PLOS ONE",
+    "Phomsoupha & Laffaye (2015) — Badminton science review, Sports Medicine"
+  ],
+  "badminton": {
+    "metrics": {
+      "court_coverage":    75.0,
+      "detection_rate":    80.0,
+      "mean_confidence":   78.0,
+      "frame_quality":     80.0,
+      "active_ratio":      70.0
+    },
+    "angles": {
+      "Left Elbow Angle":     158.0,
+      "Right Elbow Angle":    160.0,
+      "Left Knee Angle":      168.0,
+      "Right Knee Angle":     170.0,
+      "Left Shoulder Angle":   88.0,
+      "Right Shoulder Angle":  92.0
+    },
+    "insights": {
+      "smash_benchmark_kmh":  300,
+      "rally_avg_duration_s":   6.5,
+      "court_coverage_pct":    78.0
+    }
+  },
+  "tennis": {
+    "metrics": {
+      "court_coverage":    68.0,
+      "detection_rate":    80.0,
+      "mean_confidence":   76.0,
+      "frame_quality":     78.0,
+      "active_ratio":      65.0,
+      "shoulder_mobility": 80.0
+    },
+    "angles": {
+      "Left Elbow Angle":     155.0,
+      "Right Elbow Angle":    157.0,
+      "Left Knee Angle":      165.0,
+      "Right Knee Angle":     167.0,
+      "Left Shoulder Angle":   95.0,
+      "Right Shoulder Angle":  98.0
+    },
+    "insights": {
+      "serve_speed_benchmark_kmh": 185,
+      "first_serve_pct":            64.0,
+      "rally_avg_shots":             7.2
+    }
+  },
+  "volleyball": {
+    "metrics": {
+      "court_coverage":    60.0,
+      "detection_rate":    80.0,
+      "mean_confidence":   77.0,
+      "frame_quality":     79.0,
+      "active_ratio":      72.0,
+      "jump_freq":         65.0
+    },
+    "angles": {
+      "Left Elbow Angle":     162.0,
+      "Right Elbow Angle":    164.0,
+      "Left Knee Angle":      160.0,
+      "Right Knee Angle":     162.0,
+      "Left Shoulder Angle":   82.0,
+      "Right Shoulder Angle":  85.0
+    },
+    "insights": {
+      "spike_success_pct":       68.0,
+      "block_efficiency_pct":    52.0,
+      "approach_jump_height_cm": 55.0
+    }
+  },
+  "basketball": {
+    "metrics": {
+      "court_coverage":    72.0,
+      "detection_rate":    80.0,
+      "mean_confidence":   76.0,
+      "frame_quality":     78.0,
+      "active_ratio":      75.0
+    },
+    "angles": {
+      "Left Elbow Angle":     170.0,
+      "Right Elbow Angle":    172.0,
+      "Left Knee Angle":      165.0,
+      "Right Knee Angle":     167.0,
+      "Left Shoulder Angle":   78.0,
+      "Right Shoulder Angle":  80.0
+    },
+    "insights": {
+      "shot_accuracy_pct":    45.0,
+      "free_throw_pct":       75.0,
+      "release_angle_deg":    52.0
+    }
+  }
+}

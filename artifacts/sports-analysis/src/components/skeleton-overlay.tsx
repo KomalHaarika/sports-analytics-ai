@@ -17,213 +17,201 @@ interface Frame {
 }
 
 interface SkeletonOverlayProps {
+  /** URL of the original video (used when no pre-rendered skeleton video exists) */
   videoUrl: string;
+  /** Pre-rendered skeleton video URL from the server — shown when available */
+  skeletonVideoUrl?: string | null;
+  /** Per-frame keypoints from the pipeline */
   frames: Frame[];
 }
 
-const SKELETON_CONNECTIONS: [string, string][] = [
-  ["nose", "left_eye"],
-  ["nose", "right_eye"],
-  ["left_eye", "left_ear"],
-  ["right_eye", "right_ear"],
-  ["left_shoulder", "right_shoulder"],
-  ["left_shoulder", "left_elbow"],
-  ["left_elbow", "left_wrist"],
-  ["right_shoulder", "right_elbow"],
-  ["right_elbow", "right_wrist"],
-  ["left_shoulder", "left_hip"],
-  ["right_shoulder", "right_hip"],
-  ["left_hip", "right_hip"],
-  ["left_hip", "left_knee"],
-  ["left_knee", "left_ankle"],
-  ["right_hip", "right_knee"],
-  ["right_knee", "right_ankle"],
+// COCO-17 connections as index pairs
+const CONNECTIONS: [string, string][] = [
+  ["nose","left_eye"], ["nose","right_eye"],
+  ["left_eye","left_ear"], ["right_eye","right_ear"],
+  ["left_shoulder","right_shoulder"],
+  ["left_shoulder","left_elbow"], ["left_elbow","left_wrist"],
+  ["right_shoulder","right_elbow"], ["right_elbow","right_wrist"],
+  ["left_shoulder","left_hip"], ["right_shoulder","right_hip"],
+  ["left_hip","right_hip"],
+  ["left_hip","left_knee"], ["left_knee","left_ankle"],
+  ["right_hip","right_knee"], ["right_knee","right_ankle"],
 ];
 
-const KEYPOINT_COLORS: Record<string, string> = {
-  nose: "#00f5d4", left_eye: "#00f5d4", right_eye: "#00f5d4",
-  left_ear: "#00f5d4", right_ear: "#00f5d4",
-  left_shoulder: "#7bed9f", right_shoulder: "#7bed9f",
-  left_elbow: "#ffa502", right_elbow: "#ffa502",
-  left_wrist: "#ff6b81", right_wrist: "#ff6b81",
-  left_hip: "#7bed9f", right_hip: "#7bed9f",
-  left_knee: "#ffa502", right_knee: "#ffa502",
-  left_ankle: "#ff6b81", right_ankle: "#ff6b81",
+const KP_COLORS: Record<string, string> = {
+  nose:"#00f5d4", left_eye:"#00f5d4", right_eye:"#00f5d4",
+  left_ear:"#00f5d4", right_ear:"#00f5d4",
+  left_shoulder:"#7bed9f", right_shoulder:"#7bed9f",
+  left_elbow:"#ffa502", right_elbow:"#ffa502",
+  left_wrist:"#ff6b81", right_wrist:"#ff6b81",
+  left_hip:"#7bed9f", right_hip:"#7bed9f",
+  left_knee:"#ffa502", right_knee:"#ffa502",
+  left_ankle:"#ff6b81", right_ankle:"#ff6b81",
 };
 
-function findNearestFrame(frames: Frame[], time: number): Frame | null {
+function nearest(frames: Frame[], time: number): Frame | null {
   if (!frames.length) return null;
-  return frames.reduce((closest, frame) =>
-    Math.abs(frame.timestamp - time) < Math.abs(closest.timestamp - time)
-      ? frame : closest
+  return frames.reduce((best, f) =>
+    Math.abs(f.timestamp - time) < Math.abs(best.timestamp - time) ? f : best
   );
 }
 
-function getVideoRect(video: HTMLVideoElement) {
-  const cw = video.clientWidth;
-  const ch = video.clientHeight;
-  const vw = video.videoWidth || cw;
-  const vh = video.videoHeight || ch;
-
-  const videoAspect = vw / vh;
-  const containerAspect = cw / ch;
-
-  let renderW: number, renderH: number, offsetX: number, offsetY: number;
-
-  if (videoAspect > containerAspect) {
-    renderW = cw;
-    renderH = cw / videoAspect;
-    offsetX = 0;
-    offsetY = (ch - renderH) / 2;
-  } else {
-    renderH = ch;
-    renderW = ch * videoAspect;
-    offsetX = (cw - renderW) / 2;
-    offsetY = 0;
-  }
-
-  return { renderW, renderH, offsetX, offsetY, cw, ch };
+/** Compute the actual video render rect inside an object-contain video element */
+function videoRect(video: HTMLVideoElement) {
+  const cw = video.clientWidth  || 1;
+  const ch = video.clientHeight || 1;
+  const vw = video.videoWidth   || cw;
+  const vh = video.videoHeight  || ch;
+  const va = vw / vh;
+  const ca = cw / ch;
+  let rw: number, rh: number, ox: number, oy: number;
+  if (va > ca) { rw = cw; rh = cw / va; ox = 0;           oy = (ch - rh) / 2; }
+  else         { rh = ch; rw = ch * va; oy = 0;           ox = (cw - rw) / 2; }
+  return { rw, rh, ox, oy, cw, ch };
 }
 
-function drawSkeleton(
-  ctx: CanvasRenderingContext2D,
-  frame: Frame,
-  video: HTMLVideoElement
-) {
-  const { renderW, renderH, offsetX, offsetY, cw, ch } = getVideoRect(video);
+function drawFrame(ctx: CanvasRenderingContext2D, frame: Frame, video: HTMLVideoElement) {
+  const { rw, rh, ox, oy, cw, ch } = videoRect(video);
   ctx.clearRect(0, 0, cw, ch);
 
-  const kpMap = new Map<string, Keypoint>();
-  for (const kp of frame.keypoints) kpMap.set(kp.name, kp);
+  const kpMap = new Map(frame.keypoints.map((k) => [k.name, k]));
+  const px = (x: number) => ox + x * rw;
+  const py = (y: number) => oy + y * rh;
 
-  const toX = (nx: number) => offsetX + nx * renderW;
-  const toY = (ny: number) => offsetY + ny * renderH;
-
+  // Draw connections
   ctx.lineWidth = 2.5;
-  ctx.lineCap = "round";
-
-  for (const [a, b] of SKELETON_CONNECTIONS) {
-    const kpA = kpMap.get(a);
-    const kpB = kpMap.get(b);
-    if (!kpA || !kpB || kpA.confidence < 0.4 || kpB.confidence < 0.4) continue;
-
-    const alpha = Math.min(kpA.confidence, kpB.confidence);
-    ctx.strokeStyle = `rgba(0, 245, 212, ${alpha * 0.85})`;
+  ctx.lineCap   = "round";
+  for (const [a, b] of CONNECTIONS) {
+    const ka = kpMap.get(a);
+    const kb = kpMap.get(b);
+    if (!ka || !kb || ka.confidence < 0.35 || kb.confidence < 0.35) continue;
+    ctx.strokeStyle = `rgba(0,245,212,${Math.min(ka.confidence, kb.confidence) * 0.9})`;
     ctx.beginPath();
-    ctx.moveTo(toX(kpA.x), toY(kpA.y));
-    ctx.lineTo(toX(kpB.x), toY(kpB.y));
+    ctx.moveTo(px(ka.x), py(ka.y));
+    ctx.lineTo(px(kb.x), py(kb.y));
     ctx.stroke();
   }
 
+  // Draw keypoints
   for (const kp of frame.keypoints) {
-    if (kp.confidence < 0.4) continue;
-    const color = KEYPOINT_COLORS[kp.name] ?? "#00f5d4";
-    const x = toX(kp.x);
-    const y = toY(kp.y);
-
+    if (kp.confidence < 0.35) continue;
+    const x = px(kp.x);
+    const y = py(kp.y);
     ctx.beginPath();
     ctx.arc(x, y, 4, 0, Math.PI * 2);
-    ctx.fillStyle = color;
+    ctx.fillStyle   = KP_COLORS[kp.name] ?? "#00f5d4";
     ctx.globalAlpha = kp.confidence;
     ctx.fill();
     ctx.globalAlpha = 1;
-
-    ctx.beginPath();
-    ctx.arc(x, y, 4, 0, Math.PI * 2);
-    ctx.strokeStyle = "rgba(0,0,0,0.6)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = "rgba(0,0,0,0.55)";
+    ctx.lineWidth   = 1;
     ctx.stroke();
   }
 
+  // Label
   if (frame.actionLabel) {
-    const labelX = offsetX + 8;
-    const labelY = offsetY + renderH - 10;
-    ctx.font = "bold 13px monospace";
+    ctx.font      = "bold 12px monospace";
     ctx.fillStyle = "rgba(0,245,212,0.9)";
-    ctx.fillText(frame.actionLabel, labelX, labelY);
+    ctx.fillText(frame.actionLabel, ox + 8, oy + rh - 10);
   }
 }
 
-export function SkeletonOverlay({ videoUrl, frames }: SkeletonOverlayProps) {
-  const videoRef = useRef<HTMLVideoElement>(null);
+/** Canvas overlay on the original video — synced to playback time */
+function CanvasOverlay({ videoUrl, frames }: { videoUrl: string; frames: Frame[] }) {
+  const videoRef  = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const syncCanvasSize = useCallback(() => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas) return;
-    canvas.width = video.clientWidth;
-    canvas.height = video.clientHeight;
+  const syncSize = useCallback(() => {
+    const v = videoRef.current;
+    const c = canvasRef.current;
+    if (!v || !c) return;
+    // Set internal canvas resolution to match CSS display size
+    c.width  = v.clientWidth  || 640;
+    c.height = v.clientHeight || 360;
   }, []);
 
-  const renderFrame = useCallback(
-    (time: number) => {
-      const video = videoRef.current;
-      const canvas = canvasRef.current;
-      if (!video || !canvas) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      const frame = findNearestFrame(frames, time);
-      if (!frame) return;
-      drawSkeleton(ctx, frame, video);
-    },
-    [frames]
-  );
+  const render = useCallback((time: number) => {
+    const v = videoRef.current;
+    const c = canvasRef.current;
+    if (!v || !c) return;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
+    const frame = nearest(frames, time);
+    if (frame) drawFrame(ctx, frame, v);
+  }, [frames]);
 
   useEffect(() => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas) return;
+    const v = videoRef.current;
+    if (!v) return;
 
-    const onTimeUpdate = () => renderFrame(video.currentTime);
-    const onSeeked = () => renderFrame(video.currentTime);
-    const onLoadedMetadata = () => {
-      syncCanvasSize();
-      renderFrame(0);
-    };
-    const onResize = () => {
-      syncCanvasSize();
-      renderFrame(video.currentTime);
-    };
+    const onTime     = () => render(v.currentTime);
+    const onMeta     = () => { syncSize(); render(0); };
+    const onSeeked   = () => render(v.currentTime);
 
-    video.addEventListener("timeupdate", onTimeUpdate);
-    video.addEventListener("loadedmetadata", onLoadedMetadata);
-    video.addEventListener("seeked", onSeeked);
+    v.addEventListener("timeupdate",      onTime);
+    v.addEventListener("loadedmetadata",  onMeta);
+    v.addEventListener("seeked",          onSeeked);
 
-    const ro = new ResizeObserver(onResize);
-    ro.observe(video);
+    const ro = new ResizeObserver(() => { syncSize(); render(v.currentTime); });
+    ro.observe(v);
 
-    if (video.readyState >= 1) {
-      syncCanvasSize();
-      renderFrame(video.currentTime);
-    }
+    if (v.readyState >= 1) { syncSize(); render(v.currentTime); }
 
     return () => {
-      video.removeEventListener("timeupdate", onTimeUpdate);
-      video.removeEventListener("loadedmetadata", onLoadedMetadata);
-      video.removeEventListener("seeked", onSeeked);
+      v.removeEventListener("timeupdate",     onTime);
+      v.removeEventListener("loadedmetadata", onMeta);
+      v.removeEventListener("seeked",         onSeeked);
       ro.disconnect();
     };
-  }, [renderFrame, syncCanvasSize]);
+  }, [render, syncSize]);
 
   return (
     <div className="relative w-full h-full bg-zinc-950">
-      <video
-        ref={videoRef}
-        src={videoUrl}
-        controls
-        muted
-        className="w-full h-full object-contain"
-      />
-      <canvas
-        ref={canvasRef}
+      <video ref={videoRef} src={videoUrl} controls muted
+        className="w-full h-full object-contain" />
+      <canvas ref={canvasRef}
         className="absolute inset-0 pointer-events-none"
-        style={{ mixBlendMode: "screen", width: "100%", height: "100%" }}
-      />
-      <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-black/60 text-[#00f5d4] text-xs font-mono px-2 py-1 rounded pointer-events-none">
+        style={{ width: "100%", height: "100%", mixBlendMode: "screen" }} />
+      <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-black/70 text-[#00f5d4] text-xs font-mono px-2 py-1 rounded pointer-events-none select-none">
         <Activity className="w-3 h-3" />
-        Pose Estimation
+        Live Pose Overlay
       </div>
+    </div>
+  );
+}
+
+/** Shows the pre-rendered skeleton video from the server */
+function SkeletonVideo({ skeletonVideoUrl }: { skeletonVideoUrl: string }) {
+  return (
+    <div className="relative w-full h-full bg-zinc-950">
+      <video src={skeletonVideoUrl} controls muted loop
+        className="w-full h-full object-contain"
+        onError={(e) => {
+          // Hide on error so parent can fall back
+          (e.currentTarget as HTMLVideoElement).style.display = "none";
+        }}
+      />
+      <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-black/70 text-[#00f5d4] text-xs font-mono px-2 py-1 rounded pointer-events-none select-none">
+        <Activity className="w-3 h-3" />
+        Skeleton Overlay Video
+      </div>
+    </div>
+  );
+}
+
+export function SkeletonOverlay({ videoUrl, skeletonVideoUrl, frames }: SkeletonOverlayProps) {
+  // Prefer the server-rendered skeleton video; fall back to canvas overlay
+  if (skeletonVideoUrl) {
+    return <SkeletonVideo skeletonVideoUrl={skeletonVideoUrl} />;
+  }
+  if (videoUrl && frames.length > 0) {
+    return <CanvasOverlay videoUrl={videoUrl} frames={frames} />;
+  }
+  return (
+    <div className="flex items-center justify-center w-full h-full text-zinc-500 flex-col">
+      <Activity className="w-12 h-12 mb-2 opacity-40" />
+      <p className="text-sm">Pose Estimation Overlay</p>
+      <p className="text-xs mt-1 opacity-60">Upload a video to enable</p>
     </div>
   );
 }

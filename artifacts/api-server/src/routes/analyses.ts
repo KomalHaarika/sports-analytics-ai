@@ -89,7 +89,7 @@ router.post("/analyses", upload.single("video"), async (req, res): Promise<void>
 
   req.log.info({ analysisId: analysis.id, sport }, "Analysis created, starting pipeline");
 
-  runPipeline(analysis.id, sport, title).catch((err) =>
+  runPipeline(analysis.id, sport, title, videoFilename, uploadsDir).catch((err) =>
     logger.error({ err, analysisId: analysis.id }, "Unhandled pipeline error")
   );
 

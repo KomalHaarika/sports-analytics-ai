@@ -148,8 +148,12 @@ export default function AnalysisDetail() {
 
             <Card className="overflow-hidden bg-black border-border shadow-md">
               <div className="aspect-video bg-zinc-900 relative">
-                {analysis.videoUrl && frames && frames.length > 0 ? (
-                  <SkeletonOverlay videoUrl={analysis.videoUrl} frames={frames} />
+                {(analysis.videoUrl || analysis.skeletonVideoUrl) && frames ? (
+                  <SkeletonOverlay
+                    videoUrl={analysis.videoUrl ?? ""}
+                    skeletonVideoUrl={analysis.skeletonVideoUrl}
+                    frames={frames ?? []}
+                  />
                 ) : (
                   <div className="flex items-center justify-center w-full h-full text-zinc-500 flex-col">
                     <Activity className="w-12 h-12 mb-2 opacity-50" />
