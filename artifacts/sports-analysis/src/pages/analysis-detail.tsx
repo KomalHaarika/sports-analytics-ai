@@ -19,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { SkeletonOverlay } from "@/components/skeleton-overlay";
+import { AngleTimeline } from "@/components/angle-timeline";
 
 export default function AnalysisDetail() {
   const [, params] = useRoute("/analyses/:id");
@@ -356,6 +357,10 @@ export default function AnalysisDetail() {
                   </div>
                 </CardContent>
               </Card>
+
+              {frames && frames.length > 0 && (
+                <AngleTimeline frames={frames} videoUrl={analysis.videoUrl} />
+              )}
 
               <Card>
                 <CardHeader>

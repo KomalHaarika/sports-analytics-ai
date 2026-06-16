@@ -21,6 +21,7 @@ import argparse
 import json
 import math
 import os
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -291,6 +292,26 @@ def run(video_path: str, sport: str, analysis_id: int, uploads_dir: str) -> dict
 
     cap.release()
     writer.release()
+
+    # ── Re-encode to H.264 for browser compatibility ─────────────────────────
+    raw_path = skel_path.replace(".mp4", "_raw.mp4")
+    os.rename(skel_path, raw_path)
+    try:
+        subprocess.run(
+            [
+                "ffmpeg", "-y", "-i", raw_path,
+                "-c:v", "libx264", "-preset", "fast", "-crf", "23",
+                "-pix_fmt", "yuv420p",
+                "-movflags", "+faststart",
+                skel_path,
+            ],
+            check=True, capture_output=True, text=True,
+        )
+        os.unlink(raw_path)
+    except Exception as ffmpeg_err:
+        # Fallback: rename raw file back so at least something is served
+        print(f"[pose_pipeline] ffmpeg re-encode failed: {ffmpeg_err}", file=sys.stderr)
+        os.rename(raw_path, skel_path)
 
     # ── Angle summaries ──────────────────────────────────────────────────────
     angle_data = []

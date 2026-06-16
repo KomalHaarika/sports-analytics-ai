@@ -1,4 +1,4 @@
-import { useRef, useEffect, useCallback } from "react";
+import { useRef, useEffect, useCallback, useState } from "react";
 import { Activity } from "lucide-react";
 
 interface Keypoint {
@@ -180,33 +180,34 @@ function CanvasOverlay({ videoUrl, frames }: { videoUrl: string; frames: Frame[]
   );
 }
 
-/** Shows the pre-rendered skeleton video from the server */
-function SkeletonVideo({ skeletonVideoUrl }: { skeletonVideoUrl: string }) {
-  return (
-    <div className="relative w-full h-full bg-zinc-950">
-      <video src={skeletonVideoUrl} controls muted loop
-        className="w-full h-full object-contain"
-        onError={(e) => {
-          // Hide on error so parent can fall back
-          (e.currentTarget as HTMLVideoElement).style.display = "none";
-        }}
-      />
-      <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-black/70 text-[#00f5d4] text-xs font-mono px-2 py-1 rounded pointer-events-none select-none">
-        <Activity className="w-3 h-3" />
-        Skeleton Overlay Video
-      </div>
-    </div>
-  );
-}
-
 export function SkeletonOverlay({ videoUrl, skeletonVideoUrl, frames }: SkeletonOverlayProps) {
-  // Prefer the server-rendered skeleton video; fall back to canvas overlay
-  if (skeletonVideoUrl) {
-    return <SkeletonVideo skeletonVideoUrl={skeletonVideoUrl} />;
+  const [skeletonError, setSkeletonError] = useState(false);
+
+  // Prefer server-rendered skeleton video; fall back to canvas overlay on error
+  if (skeletonVideoUrl && !skeletonError) {
+    return (
+      <div className="relative w-full h-full bg-zinc-950">
+        <video
+          key={skeletonVideoUrl}
+          src={skeletonVideoUrl}
+          controls
+          muted
+          loop
+          className="w-full h-full object-contain"
+          onError={() => setSkeletonError(true)}
+        />
+        <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-black/70 text-[#00f5d4] text-xs font-mono px-2 py-1 rounded pointer-events-none select-none">
+          <Activity className="w-3 h-3" />
+          Skeleton Overlay Video
+        </div>
+      </div>
+    );
   }
+
   if (videoUrl && frames.length > 0) {
     return <CanvasOverlay videoUrl={videoUrl} frames={frames} />;
   }
+
   return (
     <div className="flex items-center justify-center w-full h-full text-zinc-500 flex-col">
       <Activity className="w-12 h-12 mb-2 opacity-40" />
